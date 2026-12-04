@@ -347,6 +347,30 @@ main {
   border-color: var(--verde);
 }
 
+.persons-checkboxes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.persons-checkboxes label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: normal;
+  font-size: 0.95rem;
+  cursor: pointer;
+  flex-direction: row;
+  margin: 0;
+}
+
+.person-checkbox {
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  accent-color: var(--verde);
+}
+
 /* Modal de eventos del día */
 #day-modal-title {
   font-family: 'Poppins', sans-serif;

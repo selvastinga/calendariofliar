@@ -63,12 +63,11 @@
           <input type="text" id="edit-location" />
         </label>
         <label>Quién
-          <select id="edit-person">
-            <option value="">Sin asignar</option>
-            <option value="Ariel">Ariel</option>
-            <option value="Selva">Selva</option>
-            <option value="Ema">Ema</option>
-          </select>
+          <div class="persons-checkboxes">
+            <label><input type="checkbox" value="Ariel" class="person-checkbox" /> Ariel</label>
+            <label><input type="checkbox" value="Selva" class="person-checkbox" /> Selva</label>
+            <label><input type="checkbox" value="Ema" class="person-checkbox" /> Ema</label>
+          </div>
         </label>
         <label>Descripción
           <textarea id="edit-description" rows="3"></textarea>

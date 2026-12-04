@@ -15,7 +15,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const editTitle = document.getElementById('edit-title');
   const editDatetime = document.getElementById('edit-datetime');
   const editLocation = document.getElementById('edit-location');
-  const editPerson = document.getElementById('edit-person');
   const editDescription = document.getElementById('edit-description');
 
   const PERSON_COLORS = {
@@ -52,6 +51,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
+  function getPersonsArray(personStr) {
+    if (!personStr) return [];
+    try {
+      const parsed = JSON.parse(personStr);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return personStr ? [personStr] : [];
+    }
+  }
+
   function showViewMode() {
     viewMode.classList.remove('hidden');
     editForm.classList.add('hidden');
@@ -77,11 +86,16 @@ document.addEventListener('DOMContentLoaded', () => {
   function openEventModal(event) {
     currentEvent = event;
     showViewMode();
-    const persona = event.extendedProps.person;
+    const personas = event.extendedProps.persons || [];
     modalTitle.textContent = event.title;
-    modalPerson.innerHTML = persona
-      ? `<span class="person-dot" style="background:${PERSON_COLORS[persona]}"></span>${persona}`
-      : '';
+    if (personas.length > 0) {
+      const personsHtml = personas
+        .map((p) => `<span class="person-dot" style="background:${PERSON_COLORS[p]}"></span>${p}`)
+        .join(', ');
+      modalPerson.innerHTML = personsHtml;
+    } else {
+      modalPerson.innerHTML = '';
+    }
     modalDate.textContent = '🕒 ' + event.start.toLocaleString('es-AR');
     modalLocation.textContent = event.extendedProps.location ? '📍 ' + event.extendedProps.location : '';
     modalDescription.textContent = event.extendedProps.description || '';
@@ -93,8 +107,13 @@ document.addEventListener('DOMContentLoaded', () => {
     editTitle.value = currentEvent.title;
     editDatetime.value = toDatetimeLocalValue(currentEvent.start);
     editLocation.value = currentEvent.extendedProps.location || '';
-    editPerson.value = currentEvent.extendedProps.person || '';
     editDescription.value = currentEvent.extendedProps.description || '';
+
+    const personas = currentEvent.extendedProps.persons || [];
+    document.querySelectorAll('.person-checkbox').forEach((cb) => {
+      cb.checked = personas.includes(cb.value);
+    });
+
     viewMode.classList.add('hidden');
     editForm.classList.remove('hidden');
   });
@@ -118,11 +137,12 @@ document.addEventListener('DOMContentLoaded', () => {
   editForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!currentEvent) return;
+    const selectedPersons = Array.from(document.querySelectorAll('.person-checkbox:checked')).map((cb) => cb.value);
     const payload = {
       title: editTitle.value.trim(),
       eventDate: new Date(editDatetime.value).toISOString(),
       location: editLocation.value.trim() || null,
-      person: editPerson.value || null,
+      person: selectedPersons.length > 0 ? JSON.stringify(selectedPersons) : null,
       description: editDescription.value.trim() || null,
     };
     const res = await fetch(`/api/events/${currentEvent.id}`, {
@@ -155,21 +175,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await fetch(`/api/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
         let eventos = await res.json();
         if (filtroPersona) {
-          eventos = eventos.filter((ev) => ev.person === filtroPersona);
+          eventos = eventos.filter((ev) => {
+            const personas = getPersonsArray(ev.person);
+            return personas.includes(filtroPersona);
+          });
         }
         successCallback(
-          eventos.map((ev) => ({
-            id: ev.id,
-            title: ev.title,
-            start: ev.event_date,
-            backgroundColor: PERSON_COLORS[ev.person] || DEFAULT_COLOR,
-            borderColor: PERSON_COLORS[ev.person] || DEFAULT_COLOR,
-            extendedProps: {
-              location: ev.location,
-              description: ev.description,
-              person: ev.person,
-            },
-          }))
+          eventos.map((ev) => {
+            const personas = getPersonsArray(ev.person);
+            const color = personas.length > 0 ? PERSON_COLORS[personas[0]] || DEFAULT_COLOR : DEFAULT_COLOR;
+            return {
+              id: ev.id,
+              title: ev.title,
+              start: ev.event_date,
+              backgroundColor: color,
+              borderColor: color,
+              extendedProps: {
+                location: ev.location,
+                description: ev.description,
+                persons: personas,
+              },
+            };
+          })
         );
       } catch (err) {
         failureCallback(err);
@@ -197,9 +224,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const li = document.createElement('li');
         li.className = 'day-event-item';
         const hora = ev.start.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-        const persona = ev.extendedProps.person;
-        const colorDot = `<span class="person-dot" style="background:${PERSON_COLORS[persona] || DEFAULT_COLOR}"></span>`;
-        li.innerHTML = `${colorDot}<span class="day-event-time">${hora}</span><span class="day-event-title">${ev.title}</span>${ev.extendedProps.location ? `<span class="day-event-location">📍 ${ev.extendedProps.location}</span>` : ''}`;
+        const personas = ev.extendedProps.persons || [];
+        const personsHtml = personas.length > 0
+          ? personas.map((p) => `<span class="person-dot" style="background:${PERSON_COLORS[p]}"></span>`).join('')
+          : '';
+        li.innerHTML = `${personsHtml}<span class="day-event-time">${hora}</span><span class="day-event-title">${ev.title}</span>${ev.extendedProps.location ? `<span class="day-event-location">📍 ${ev.extendedProps.location}</span>` : ''}`;
         li.addEventListener('click', () => {
           closeDayModal();
           openEventModal(ev);
